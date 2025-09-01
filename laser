@@ -1,0 +1,47 @@
+// DIY Laser Gate Security – Arduino Nano R4
+// Laser -> LDR (4-pin module, using DO) -> Nano R4 -> Active Buzzer
+
+// Pin assignments (change if you wired differently)
+const int SENSOR_PIN = 2;   // LDR module DIGITAL OUT (DO)
+const int BUZZER_PIN = 9;   // Active buzzer signal (+)
+
+// If your LDR module's DO goes LOW when the laser hits it, leave this true.
+// If yours goes HIGH when the laser hits it, set this to false.
+const bool SENSOR_ACTIVE_LOW = true;
+
+void setup() {
+  pinMode(SENSOR_PIN, INPUT);      // The LDR module provides a push-pull digital output
+  pinMode(BUZZER_PIN, OUTPUT);     // Active buzzer: HIGH = ON, LOW = OFF
+  digitalWrite(BUZZER_PIN, LOW);   // Start silent
+}
+
+bool readBeamPresent() {
+  // Read the sensor a few times and majority-vote to avoid flicker at the edge
+  const uint8_t samples = 5;
+  uint8_t highs = 0;
+  for (uint8_t i = 0; i < samples; i++) {
+    highs += (digitalRead(SENSOR_PIN) == HIGH);
+    delayMicroseconds(500);
+  }
+  int raw = (highs >= (samples / 2 + 1)) ? HIGH : LOW;
+
+  // Interpret according to module polarity
+  // beamPresent = (DO == LOW) if SENSOR_ACTIVE_LOW, else (DO == HIGH)
+  bool beamPresent = SENSOR_ACTIVE_LOW ? (raw == LOW) : (raw == HIGH);
+  return beamPresent;
+}
+
+void loop() {
+  bool beamPresent = readBeamPresent();
+
+  if (beamPresent) {
+    // Laser is hitting the LDR: stay silent
+    digitalWrite(BUZZER_PIN, LOW);
+  } else {
+    // Beam broken: sound continuously
+    digitalWrite(BUZZER_PIN, HIGH);
+  }
+
+  // Small pause; response is still snappy
+  delay(5);
+}
